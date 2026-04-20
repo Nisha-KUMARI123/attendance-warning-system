@@ -1,0 +1,529 @@
+{
+  "name": "Attendance Warning System",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "12c99677-eb04-4905-bb74-38a7311a1019",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d5d63f42-791e-4289-8775-7e8961779d4a",
+      "name": "Webhook",
+      "webhookId": "12c99677-eb04-4905-bb74-38a7311a1019"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nconst grouped = {};\n\nfor (const row of rows) {\n  const emp = row.json['Employee ID'];\n  const date = row.json['Date'];\n  const time = row.json['Time'];\n  const punch = row.json['Punch Status'];\n  const key = `${emp}_${date}`;\n\n  if (!grouped[key]) {\n    grouped[key] = {\n      employeeId: emp,\n      name: row.json['Name'],\n      date: date,\n      checkIn: null,\n      checkOut: null\n    };\n  }\n\n  if (punch === 'IN') {\n    if (!grouped[key].checkIn || time < grouped[key].checkIn) {\n      grouped[key].checkIn = time;\n    }\n  }\n\n  if (punch === 'OUT') {\n    if (!grouped[key].checkOut || time > grouped[key].checkOut) {\n      grouped[key].checkOut = time;\n    }\n  }\n}\n\nconst result = [];\nfor (const key in grouped) {\n  const record = grouped[key];\n  const hour = record.checkIn ? parseInt(record.checkIn.split(':')[0]) : null;\n  const min = record.checkIn ? parseInt(record.checkIn.split(':')[1]) : null;\n\n  let isLate = false;\n  if (hour !== null) {\n    if (hour > 11 || (hour === 11 && min > 0)) {\n      isLate = true;\n    }\n  }\n\n  if (!record.checkOut) {\n    record.checkOut = 'MISSING';\n  }\n\n  result.push({\n    json: {\n      ...record,\n      lateFlag: isLate ? 'YES' : 'NO'\n    }\n  });\n}\n\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        0
+      ],
+      "id": "b2157a65-7763-4db9-9f11-d7a66e0fb755",
+      "name": "Code in JavaScript",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/11AhSKKkwywmeyE8Kg-MdTKfCrGGMidyUOSrsNreWrVY/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Daily_Records",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/11AhSKKkwywmeyE8Kg-MdTKfCrGGMidyUOSrsNreWrVY/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Employee ID",
+              "displayName": "Employee ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Check-In",
+              "displayName": "Check-In",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Check-Out",
+              "displayName": "Check-Out",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Late Flag",
+              "displayName": "Late Flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "locationDefine": {
+            "values": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        336,
+        0
+      ],
+      "id": "d038cb4d-7c53-4295-9ffe-d7784860f3fe",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "P8AvGErXEhh07XSa",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c2bacdb1-7e5b-409b-8fe4-4918e08ccb95",
+              "leftValue": "lateFlag",
+              "rightValue": "YES",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        496,
+        0
+      ],
+      "id": "5bdb0346-8e64-479d-b32b-44942ac03e7a",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/11AhSKKkwywmeyE8Kg-MdTKfCrGGMidyUOSrsNreWrVY/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1858571770,
+          "mode": "list",
+          "cachedResultName": "Monthly Counter",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/11AhSKKkwywmeyE8Kg-MdTKfCrGGMidyUOSrsNreWrVY/edit#gid=1858571770"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "id": "ef8de49e-13bb-483d-be4a-6dbe279ee3b3",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "P8AvGErXEhh07XSa",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst currentCount = parseInt(input['Late Count'] || 0);\nconst newCount = currentCount + 1;\n\nreturn [{\n  json: {\n    employeeId: input['Employee ID'],\n    name: input['Name'],\n    newLateCount: newCount,\n    strikeLevel: newCount === 1 ? 'First Warning' \n               : newCount === 2 ? 'Second Warning' \n               : 'Final Warning'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "fdfab38f-4db3-4c86-946f-60ef344ebe12",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/11AhSKKkwywmeyE8Kg-MdTKfCrGGMidyUOSrsNreWrVY/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1858571770,
+          "mode": "list",
+          "cachedResultName": "Monthly Counter",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/11AhSKKkwywmeyE8Kg-MdTKfCrGGMidyUOSrsNreWrVY/edit#gid=1858571770"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Employee ID"
+          ],
+          "schema": [
+            {
+              "id": "Employee ID",
+              "displayName": "Employee ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Current Monthly Late Count",
+              "displayName": "Current Monthly Late Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Warning Date",
+              "displayName": "Last Warning Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Month/Year",
+              "displayName": "Month/Year",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "newLateCount",
+              "displayName": "newLateCount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "strikeLevel",
+              "displayName": "strikeLevel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        992,
+        0
+      ],
+      "id": "2efb0e71-1a69-47a7-a65a-3b3b9ea3b764",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "P8AvGErXEhh07XSa",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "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"
+            },
+            {
+              "name": "anthropic-version ",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"model\": \"claude-haiku-4-5-20251001\",\n  \"max_tokens\": 500,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Write a short professional HR warning email for being late to work. This is a First Warning. Be friendly and brief. Return only the email body text.\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "4735ff51-9ac6-4020-b5f8-34333914c9f3",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ee9f90c2-f016-4555-a5d8-9bb3f8b06fc8",
+              "leftValue": "={{ $json.newLateCount }}",
+              "rightValue": "3",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        838.40625,
+        144
+      ],
+      "id": "3666e951-b7aa-404b-95fe-558752acd08c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "0b03277be14bb548dd9bfed99197e59588a6f78e6d1d622b579ce2e3632e2788@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "HR Attendance Meetings"
+        },
+        "start": "={{ $now.toISO() }}",
+        "end": "={{ $now.plus(1800000).toISO() }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1056,
+        128
+      ],
+      "id": "d9f638a3-1ba3-4b63-b7b6-c96b1a171b3e",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "uiZnTiULYibsYMcZ",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    emailBody: \"Dear Employee, This is your attendance warning. Please ensure you arrive on time. HR Department.\",\n    newLateCount: 1\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        128
+      ],
+      "id": "31e9f56e-4bb7-439f-9de5-edc568cc0944",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "sendTo": "nishakumari15may@gmail.com",
+        "subject": "Attendance Warning",
+        "message": "={{ $json.emailBody }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1392,
+        128
+      ],
+      "id": "0c0a520a-910a-47ad-aa19-2e4992d67358",
+      "name": "Send a message",
+      "webhookId": "e7e1cdf5-6f2b-4227-bcbb-78385203eacd",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YtZKGG7F13OuUR0d",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f9f6ca7c-4a86-4e00-9cdf-0c3f30a5d616",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "382d1c1ecd57346c6312756bf3f88c6824f126d68a5e9d93e67dd25498589e78"
+  },
+  "id": "lkLsyYxRwkaYLd9M",
+  "tags": []
+}
